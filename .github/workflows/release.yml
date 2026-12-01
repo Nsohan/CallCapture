@@ -1,0 +1,65 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36 and build-tools 35.0.0
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Build shellserver daemon jar
+        run: |
+          mkdir -p shellserver/build/classes app/src/main/assets
+          find shellserver/src -name "*.java" > shellserver/build/sources.txt
+          javac --release 17 -nowarn -cp "$ANDROID_HOME/platforms/android-36/android.jar" -d shellserver/build/classes @shellserver/build/sources.txt
+          find shellserver/build/classes -name "*.class" > shellserver/build/classes.txt
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 31 --output app/src/main/assets/callcapture-daemon.jar @shellserver/build/classes.txt
+
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Sign release APK
+        run: |
+          mkdir -p dist
+          keytool -genkeypair -v -keystore release.keystore -alias callcapture -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=CallCapture,O=NHS,C=US"
+          TAG="${GITHUB_REF_NAME}"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks release.keystore --ks-pass pass:android --ks-key-alias callcapture --key-pass pass:android \
+            --out "dist/CallCapture-${TAG}.apk" \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          cp "dist/CallCapture-${TAG}.apk" "dist/CallCapture.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "CallCapture ${{ github.ref_name }}"
+          body_path: "RELEASE_NOTES_${{ github.ref_name }}.md"
+          files: |
+            dist/CallCapture-${{ github.ref_name }}.apk
+            dist/CallCapture.apk
