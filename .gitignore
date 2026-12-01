@@ -3,6 +3,7 @@
 build/
 app/build/
 shellserver/build/
+dist/
 local.properties
 *.apk
 *.aab
