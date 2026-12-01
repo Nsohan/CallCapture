@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+
+    <path android:pathData="M0,0 H1024 V1024 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="1024"
+                android:endY="1024"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FF020B2D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF00194F"
+                    android:offset="0.55" />
+                <item
+                    android:color="#FF003CCB"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle top-left wave highlight matching CallCapture.png -->
+    <path
+        android:fillAlpha="0.08"
+        android:fillColor="#48F5EF"
+        android:pathData="M0,0 H720 C520,160 280,200 0,340 Z" />
+
+    <!-- Subtle bottom-right wave highlight matching CallCapture.png -->
+    <path
+        android:fillAlpha="0.09"
+        android:fillColor="#0874FF"
+        android:pathData="M220,1024 C500,880 760,860 1024,690 V1024 Z" />
+</vector>
