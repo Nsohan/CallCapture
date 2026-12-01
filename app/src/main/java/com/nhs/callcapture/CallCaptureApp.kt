@@ -56,13 +56,21 @@ class CallCaptureApp : Application() {
             description = "Audio playback controls for saved recordings"
             setShowBadge(false)
         }
-        nm.createNotificationChannels(listOf(monitor, pairing, playback))
+        val updates = NotificationChannel(
+            CHANNEL_UPDATES,
+            "App Updates",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Notifications when a new CallCapture release is available on GitHub"
+        }
+        nm.createNotificationChannels(listOf(monitor, pairing, playback, updates))
     }
 
     companion object {
         const val CHANNEL_MONITOR = "callcapture_monitor"
         const val CHANNEL_PAIRING = "callcapture_pairing"
         const val CHANNEL_PLAYBACK = "callcapture_playback"
+        const val CHANNEL_UPDATES = "callcapture_updates"
 
         @Volatile
         lateinit var instance: CallCaptureApp

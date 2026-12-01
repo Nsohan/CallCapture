@@ -101,29 +101,6 @@ public final class Commands {
                 writeLine(out, "OK");
                 return SessionAction.CONTINUE;
             }
-            case "START": {
-                String mode = parts.length >= 2 ? parts[1] : "auto";
-                String pkg = parts.length >= 3 ? percentDecode(parts[2]) : "";
-                try {
-                    String id = watch.startManualRecording(mode, pkg);
-                    writeLine(out, "OK id=" + id);
-                } catch (Throwable t) {
-                    writeLine(out, "ERR " + percentEncode(t.getMessage() == null ? "start_failed" : t.getMessage()));
-                }
-                return SessionAction.CONTINUE;
-            }
-            case "STOP": {
-                CallStates.RecordingInfo info = watch.stopActiveRecording("client_stop");
-                if (info == null) {
-                    writeLine(out, "ERR not_recording");
-                } else {
-                    writeLine(out, "OK id=" + info.id
-                            + " duration=" + (info.durationMs / 1000L)
-                            + " size=" + info.sizeBytes
-                            + " peak=" + info.peak);
-                }
-                return SessionAction.CONTINUE;
-            }
             case "LIST": {
                 List<CallStates.RecordingInfo> list = watch.listRecordings();
                 writeLine(out, "OK " + list.size());

@@ -97,10 +97,6 @@ class Prefs(context: Context) {
         get() = AudioFormatOption.fromExt(sp.getString(KEY_AUDIO_FORMAT, AudioFormatOption.M4A.ext))
         set(value) { sp.edit().putString(KEY_AUDIO_FORMAT, value.ext).apply() }
 
-    var dropSilent: Boolean
-        get() = sp.getBoolean(KEY_DROP_SILENT, true)
-        set(value) { sp.edit().putBoolean(KEY_DROP_SILENT, value).apply() }
-
     var daemonPort: Int
         get() = sp.getInt(KEY_DAEMON_PORT, 47832)
         set(value) { sp.edit().putInt(KEY_DAEMON_PORT, value).apply() }
@@ -120,6 +116,14 @@ class Prefs(context: Context) {
     var colorOsPermMonitorWarning: Boolean
         get() = sp.getBoolean(KEY_COLOROS_PERM_WARN, false)
         set(value) { sp.edit().putBoolean(KEY_COLOROS_PERM_WARN, value).apply() }
+
+    var lastUpdateCheckMs: Long
+        get() = sp.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+        set(value) { sp.edit().putLong(KEY_LAST_UPDATE_CHECK_MS, value).apply() }
+
+    var lastNotifiedUpdateTag: String
+        get() = sp.getString(KEY_LAST_NOTIFIED_UPDATE_TAG, "") ?: ""
+        set(value) { sp.edit().putString(KEY_LAST_NOTIFIED_UPDATE_TAG, value).apply() }
 
     var enabledVoipPackages: Set<String>
         get() = sp.getStringSet(KEY_ENABLED_VOIP_PKGS, DEFAULT_VOIP_PACKAGES)?.toSet()
@@ -171,6 +175,12 @@ class Prefs(context: Context) {
         saveRecordingsList(current)
     }
 
+    @Synchronized
+    fun updateSavedRecording(updated: SavedRecording) {
+        val current = getSavedRecordings().map { if (it.id == updated.id) updated else it }
+        saveRecordingsList(current)
+    }
+
     private fun saveRecordingsList(items: List<SavedRecording>) {
         val arr = JSONArray()
         for (item in items) {
@@ -184,7 +194,6 @@ class Prefs(context: Context) {
         private const val KEY_AUTO_ENABLED = "auto_enabled"
         private const val KEY_BOOTSTRAP_MODE = "bootstrap_mode"
         private const val KEY_AUDIO_FORMAT = "audio_format"
-        private const val KEY_DROP_SILENT = "drop_silent"
         private const val KEY_DAEMON_PORT = "daemon_port"
         private const val KEY_DAEMON_TOKEN = "daemon_token"
         private const val KEY_LAUNCH_TOKEN = "launch_token"
@@ -192,6 +201,8 @@ class Prefs(context: Context) {
         private const val KEY_LAST_METHOD = "last_method"
         private const val KEY_LAST_DETAIL = "last_detail"
         private const val KEY_COLOROS_PERM_WARN = "coloros_perm_warn"
+        private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
+        private const val KEY_LAST_NOTIFIED_UPDATE_TAG = "last_notified_update_tag"
         private const val KEY_ENABLED_VOIP_PKGS = "enabled_voip_pkgs"
         private const val KEY_RECORDINGS_JSON = "saved_recordings_json"
 

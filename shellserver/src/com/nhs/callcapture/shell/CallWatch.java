@@ -72,7 +72,6 @@ public final class CallWatch {
     private PhoneCapture activePhoneCapture;
     private VoipCapture activeVoipCapture;
     private AudioEncoder activeEncoder;
-    private boolean activeManual = false;
     private long telephonyIdleSinceMs = 0L;
     private long voipIdleSinceMs = 0L;
 
@@ -288,7 +287,7 @@ public final class CallWatch {
                 if (telState == TelephonyManager.CALL_STATE_OFFHOOK) {
                     if (!Boolean.FALSE.equals(managed)) {
                         telephonyIdleSinceMs = 0L;
-                        startRecordingInternal("voice_call", "com.android.phone", false);
+                        startRecordingInternal("voice_call", "com.android.phone");
                         return;
                     }
                 }
@@ -297,13 +296,9 @@ public final class CallWatch {
                     String matchedPkg = findMatchingEnabledVoipPackage();
                     if (matchedPkg != null) {
                         voipIdleSinceMs = 0L;
-                        startRecordingInternal("voip", matchedPkg, false);
+                        startRecordingInternal("voip", matchedPkg);
                     }
                 }
-                return;
-            }
-
-            if (activeManual) {
                 return;
             }
 
@@ -363,27 +358,7 @@ public final class CallWatch {
         return null;
     }
 
-    public String startManualRecording(String requestedMode, String pkg) throws IOException {
-        synchronized (recLock) {
-            if (states.recording) {
-                throw new IllegalStateException("already_recording:" + states.activeRecordingId);
-            }
-            refreshInstantState();
-            String mode = requestedMode;
-            if ("auto".equals(mode)) {
-                mode = FakeContext.isCommunicationMode(states.audioMode) ? "voip" : "voice_call";
-            }
-            if (!"voice_call".equals(mode) && !"voip".equals(mode)) {
-                throw new IllegalArgumentException("unsupported_mode:" + requestedMode);
-            }
-            String resolvedPkg = (pkg != null && !pkg.trim().isEmpty())
-                    ? pkg.trim()
-                    : ("voice_call".equals(mode) ? "com.android.phone" : states.activeVoipPackage);
-            return startRecordingInternal(mode, resolvedPkg, true);
-        }
-    }
-
-    private String startRecordingInternal(String mode, String pkg, boolean manual) {
+    private String startRecordingInternal(String mode, String pkg) {
         String id = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date())
                 + "_" + String.format(Locale.US, "%03d", seq.getAndIncrement());
         AudioEncoder.Format fmt = this.format;
@@ -392,7 +367,6 @@ public final class CallWatch {
         try {
             AudioEncoder encoder = new AudioEncoder(outFile, dropSilent, fmt);
             activeEncoder = encoder;
-            activeManual = manual;
             states.recording = true;
             states.activeRecordingId = id;
             states.activeRecordingMode = mode;
@@ -416,7 +390,7 @@ public final class CallWatch {
             captureThread.setDaemon(true);
             captureThread.start();
 
-            System.out.println("[CallWatch] Recording started id=" + id + " mode=" + mode + " pkg=" + pkg + " manual=" + manual);
+            System.out.println("[CallWatch] Recording started id=" + id + " mode=" + mode + " pkg=" + pkg);
             wakeAppService("com.nhs.callcapture.ACTION_CALL_STARTED", id, mode, pkg, 0L, 0L);
             return id;
         } catch (Throwable t) {
@@ -506,7 +480,6 @@ public final class CallWatch {
         activeVoipCapture = null;
         activeEncoder = null;
         captureThread = null;
-        activeManual = false;
         telephonyIdleSinceMs = 0L;
         voipIdleSinceMs = 0L;
         states.recording = false;

@@ -184,7 +184,6 @@ object BootstrapManager {
         val port = prefs.daemonPort
         val component = "${context.packageName}/.capture.CallMonitorService"
         val autoFlag = if (prefs.autoEnabled) "--auto-watch" else ""
-        val silentFlag = if (prefs.dropSilent) "--drop-silent" else ""
 
         return buildString {
             appendLine("mkdir -p $DEVICE_STAGING")
@@ -201,10 +200,9 @@ object BootstrapManager {
             append("--mode daemon --port $port --workdir $DEVICE_STAGING ")
             append("--portfile $DEVICE_PORT_FILE --pidfile $DEVICE_PID_FILE ")
             append("--app-component $component --launch-token '$launchToken' ")
-            append("--format $formatExt ")
+            append("--format $formatExt --drop-silent ")
             if (pkgList.isNotEmpty()) append("--pkg '$pkgList' ")
             if (autoFlag.isNotEmpty()) append("$autoFlag ")
-            if (silentFlag.isNotEmpty()) append("$silentFlag ")
             appendLine(">$DEVICE_LOG_FILE 2>&1 </dev/null &")
             appendLine("sleep 0.3")
         }

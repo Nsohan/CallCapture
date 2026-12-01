@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -182,7 +181,7 @@ private fun DiagRow(
                 imageVector = when {
                     ok -> Icons.Default.CheckCircle
                     warningOnly -> Icons.Default.Warning
-                    else -> Icons.Default.Error
+                    else -> AppIcons.Error
                 },
                 contentDescription = null,
                 tint = when {

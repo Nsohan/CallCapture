@@ -119,7 +119,7 @@ class DaemonClient(
                 append("CONFIG")
                 append(" enabled=").append(prefs.autoEnabled)
                 append(" format=").append(prefs.audioFormat.ext)
-                append(" dropSilent=").append(prefs.dropSilent)
+                append(" dropSilent=true")
                 append(" packages=").append(percentEncode(pkgs))
                 append(" appComponent=").append(percentEncode(component))
                 append(" launchToken=").append(percentEncode(prefs.getLaunchToken()))
@@ -129,29 +129,6 @@ class DaemonClient(
             resp.startsWith("OK")
         }
     }.getOrDefault(false)
-
-    fun startRecording(mode: String = "auto", pkg: String = ""): Result<String> = runCatching {
-        withSession { reader, out ->
-            val cmd = if (pkg.isBlank()) "START $mode" else "START $mode ${percentEncode(pkg)}"
-            writeLine(out, cmd)
-            val resp = readLineUtf8(reader) ?: throw IOException("EOF from daemon")
-            if (!resp.startsWith("OK ")) {
-                throw IOException(percentDecode(resp.removePrefix("ERR ")))
-            }
-            val kv = parseKv(resp.removePrefix("OK "))
-            kv["id"] ?: throw IOException("Missing recording id")
-        }
-    }
-
-    fun stopRecording(): Result<Unit> = runCatching {
-        withSession { reader, out ->
-            writeLine(out, "STOP")
-            val resp = readLineUtf8(reader) ?: throw IOException("EOF from daemon")
-            if (!resp.startsWith("OK")) {
-                throw IOException(percentDecode(resp.removePrefix("ERR ")))
-            }
-        }
-    }
 
     fun listRecordings(): List<StagedRecording> = runCatching {
         withSession { reader, out ->

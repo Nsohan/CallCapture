@@ -9,13 +9,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -71,12 +72,13 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var selectedTab by remember { mutableIntStateOf(0) }
                 var showDiagnostics by remember { mutableStateOf(false) }
+                var showAbout by remember { mutableStateOf(false) }
+                BackHandler(enabled = showAbout) { showAbout = false }
 
                 var recordings by remember { mutableStateOf(prefs.getSavedRecordings()) }
                 var autoEnabled by remember { mutableStateOf(prefs.autoEnabled) }
                 var bootstrapMode by remember { mutableStateOf(prefs.bootstrapMode) }
                 var audioFormat by remember { mutableStateOf(prefs.audioFormat) }
-                var dropSilent by remember { mutableStateOf(prefs.dropSilent) }
                 var outputFolderUri by remember { mutableStateOf(prefs.outputFolderUri) }
                 var enabledVoipPackages by remember { mutableStateOf(prefs.enabledVoipPackages) }
 
@@ -159,68 +161,40 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     bottomBar = {
-                        NavigationBar {
-                            NavigationBarItem(
-                                selected = selectedTab == 0,
-                                onClick = { selectedTab = 0 },
-                                icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
-                                label = { Text("Recordings") }
-                            )
-                            NavigationBarItem(
-                                selected = selectedTab == 1,
-                                onClick = { selectedTab = 1 },
-                                icon = { Icon(Icons.Default.Security, contentDescription = null) },
-                                label = { Text("Setup") }
-                            )
-                            NavigationBarItem(
-                                selected = selectedTab == 2,
-                                onClick = { selectedTab = 2 },
-                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                label = { Text("Settings") }
-                            )
+                        if (!showAbout) {
+                            NavigationBar {
+                                NavigationBarItem(
+                                    selected = selectedTab == 0,
+                                    onClick = { selectedTab = 0 },
+                                    icon = { Icon(AppIcons.GraphicEq, contentDescription = null) },
+                                    label = { Text("Recordings") }
+                                )
+                                NavigationBarItem(
+                                    selected = selectedTab == 1,
+                                    onClick = { selectedTab = 1 },
+                                    icon = { Icon(AppIcons.Security, contentDescription = null) },
+                                    label = { Text("Setup") }
+                                )
+                                NavigationBarItem(
+                                    selected = selectedTab == 2,
+                                    onClick = { selectedTab = 2 },
+                                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                    label = { Text("Settings") }
+                                )
+                            }
                         }
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
-                        when (selectedTab) {
+                        if (showAbout) {
+                            AboutScreen(onBack = { showAbout = false })
+                        } else when (selectedTab) {
                             0 -> HomeScreen(
                                 recordings = recordings,
                                 daemonOnline = daemonOnline,
-                                daemonMethod = daemonMethod,
-                                daemonStatus = daemonStatus,
-                                autoEnabled = autoEnabled,
-                                onToggleAuto = { enabled ->
-                                    autoEnabled = enabled
-                                    prefs.autoEnabled = enabled
-                                    if (enabled) {
-                                        RecorderKeepAlive.schedulePeriodic(this@MainActivity)
-                                        refreshState(runBootstrap = true)
-                                    } else {
-                                        RecorderKeepAlive.cancelPeriodic(this@MainActivity)
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) {
-                                                DaemonClient(this@MainActivity, prefs).syncConfig()
-                                            }
-                                            refreshState(false)
-                                        }
-                                    }
-                                },
-                                onOpenDiagnostics = { showDiagnostics = true },
-                                onSyncPending = {
-                                    CallMonitorService.syncNow(this@MainActivity)
-                                },
-                                onManualToggleRecord = {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            val client = DaemonClient(this@MainActivity, prefs)
-                                            if (daemonStatus?.recording == true) {
-                                                client.stopRecording()
-                                            } else {
-                                                client.startRecording("auto")
-                                            }
-                                        }
-                                        refreshState(false)
-                                    }
+                                onRenamed = { updated ->
+                                    prefs.updateSavedRecording(updated)
+                                    recordings = prefs.getSavedRecordings()
                                 },
                                 onDeleted = { id ->
                                     prefs.removeSavedRecording(id)
@@ -246,20 +220,35 @@ class MainActivity : ComponentActivity() {
                             )
 
                             2 -> SettingsScreen(
+                                daemonOnline = daemonOnline,
+                                daemonMethod = daemonMethod,
+                                daemonStatus = daemonStatus,
+                                autoEnabled = autoEnabled,
                                 audioFormat = audioFormat,
-                                dropSilent = dropSilent,
                                 outputFolderUri = outputFolderUri,
                                 enabledVoipPackages = enabledVoipPackages,
+                                onToggleAuto = { enabled ->
+                                    autoEnabled = enabled
+                                    prefs.autoEnabled = enabled
+                                    if (enabled) {
+                                        RecorderKeepAlive.schedulePeriodic(this@MainActivity)
+                                        refreshState(runBootstrap = true)
+                                    } else {
+                                        RecorderKeepAlive.cancelPeriodic(this@MainActivity)
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                DaemonClient(this@MainActivity, prefs).syncConfig()
+                                            }
+                                            refreshState(false)
+                                        }
+                                    }
+                                },
+                                onSyncPending = {
+                                    CallMonitorService.syncNow(this@MainActivity)
+                                },
                                 onSelectFormat = { fmt ->
                                     audioFormat = fmt
                                     prefs.audioFormat = fmt
-                                    scope.launch(Dispatchers.IO) {
-                                        DaemonClient(this@MainActivity, prefs).syncConfig()
-                                    }
-                                },
-                                onToggleDropSilent = { ds ->
-                                    dropSilent = ds
-                                    prefs.dropSilent = ds
                                     scope.launch(Dispatchers.IO) {
                                         DaemonClient(this@MainActivity, prefs).syncConfig()
                                     }
@@ -277,7 +266,8 @@ class MainActivity : ComponentActivity() {
                                         DaemonClient(this@MainActivity, prefs).syncConfig()
                                     }
                                 },
-                                onOpenDiagnostics = { showDiagnostics = true }
+                                onOpenDiagnostics = { showDiagnostics = true },
+                                onOpenAbout = { showAbout = true }
                             )
                         }
                     }

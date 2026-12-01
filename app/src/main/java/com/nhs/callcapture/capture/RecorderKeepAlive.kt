@@ -35,6 +35,7 @@ class RecorderKeepAlive(
                 runCatching { CallMonitorService.syncNow(applicationContext) }
             }
         }
+        runCatching { UpdateChecker.checkIfDueAndNotify(applicationContext) }
         return Result.success()
     }
 
