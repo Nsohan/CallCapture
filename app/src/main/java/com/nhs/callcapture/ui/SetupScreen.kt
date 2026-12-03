@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -251,27 +253,33 @@ fun SetupScreen(
                     Text("ADB Wi-Fi Self-Pairing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "1. Tap Start Pairing Notification below.\n" +
+                    "1. Tap Start Pairing below.\n" +
                         "2. Open Developer Options → Wireless Debugging → Pair device with pairing code.\n" +
                         "3. Enter the 6-digit code in the notification shade.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val buttonPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                     Button(
                         onClick = { AdbPairingService.start(context) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        contentPadding = buttonPadding
                     ) {
-                        Text("Pairing Notification")
+                        Text("Start Pairing", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = {
                             runCatching {
                                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                             }
-                        }
+                        },
+                        contentPadding = buttonPadding
                     ) {
-                        Text("Dev Options")
+                        Text("Dev Options", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
