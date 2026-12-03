@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,8 +49,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nhs.callcapture.R
 import com.nhs.callcapture.capture.ReleaseInfo
@@ -305,12 +316,10 @@ fun AboutScreen(
                     tonalElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 260.dp)
+                        .heightIn(max = 280.dp)
                 ) {
-                    Text(
-                        text = changelogText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    MarkdownChangelog(
+                        markdown = changelogText,
                         modifier = Modifier
                             .verticalScroll(rememberScrollState())
                             .padding(14.dp)
@@ -319,22 +328,26 @@ fun AboutScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val buttonPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                     OutlinedButton(
                         onClick = { pendingRelease = null },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        contentPadding = buttonPadding
                     ) {
-                        Text("Later")
+                        Text("Later", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = {
                             pendingRelease = null
                             openUrl(context, release.downloadUrl)
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        contentPadding = buttonPadding
                     ) {
-                        Text("Download Update")
+                        Text("Download", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -414,5 +427,166 @@ private fun AboutListItem(
 private fun openUrl(context: Context, url: String) {
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+
+@Composable
+private fun MarkdownChangelog(
+    markdown: String,
+    modifier: Modifier = Modifier
+) {
+    val lines = remember(markdown) { markdown.replace("\r\n", "\n").lines() }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val codeBg = MaterialTheme.colorScheme.surfaceVariant
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        for (rawLine in lines) {
+            val line = rawLine.trim()
+            when {
+                line.isEmpty() -> Spacer(Modifier.height(2.dp))
+                line == "---" || line == "***" || line == "___" -> {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = dividerColor
+                    )
+                }
+                line.startsWith("### ") -> {
+                    Text(
+                        text = parseInlineMarkdown(line.removePrefix("### "), primaryColor, codeBg),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = onSurface,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                line.startsWith("## ") -> {
+                    Text(
+                        text = parseInlineMarkdown(line.removePrefix("## "), primaryColor, codeBg),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = onSurface,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                line.startsWith("# ") -> {
+                    Text(
+                        text = parseInlineMarkdown(line.removePrefix("# "), primaryColor, codeBg),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = onSurface
+                    )
+                }
+                line.startsWith("- ") || line.startsWith("* ") -> {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryColor
+                        )
+                        Text(
+                            text = parseInlineMarkdown(line.drop(2), primaryColor, codeBg),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Regex("^\\d+\\.\\s+.*").matches(line) -> {
+                    val dotIdx = line.indexOf('.')
+                    val num = line.substring(0, dotIdx + 1)
+                    val content = line.substring(dotIdx + 1).trimStart()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = num,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryColor
+                        )
+                        Text(
+                            text = parseInlineMarkdown(content, primaryColor, codeBg),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                else -> {
+                    Text(
+                        text = parseInlineMarkdown(line, primaryColor, codeBg),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val inlineTokenRegex = Regex("""(\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(([^)]+)\))""")
+
+private fun parseInlineMarkdown(
+    text: String,
+    linkColor: androidx.compose.ui.graphics.Color,
+    codeBgColor: androidx.compose.ui.graphics.Color
+): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    for (match in inlineTokenRegex.findAll(text)) {
+        if (match.range.first > cursor) {
+            append(text.substring(cursor, match.range.first))
+        }
+        val boldGroup = match.groups[2]?.value
+        val codeGroup = match.groups[3]?.value
+        val linkText = match.groups[4]?.value
+        val linkUrl = match.groups[5]?.value
+
+        when {
+            boldGroup != null -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(boldGroup)
+                }
+            }
+            codeGroup != null -> {
+                withStyle(
+                    SpanStyle(
+                        fontFamily = FontFamily.Monospace,
+                        background = codeBgColor
+                    )
+                ) {
+                    append(" $codeGroup ")
+                }
+            }
+            linkText != null && linkUrl != null -> {
+                withLink(
+                    LinkAnnotation.Url(
+                        url = linkUrl,
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                textDecoration = TextDecoration.Underline
+                            )
+                        )
+                    )
+                ) {
+                    append(linkText)
+                }
+            }
+        }
+        cursor = match.range.last + 1
+    }
+    if (cursor < text.length) {
+        append(text.substring(cursor))
     }
 }
